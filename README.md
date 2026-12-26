@@ -1,0 +1,84 @@
+
+# NetSentry
+
+Network Security Assessment & Vulnerability Intelligence Platform.
+
+NetSentry is a Python and C++ based project for organizing
+network security assessments. It is being developed as a
+modular platform for asset discovery, service enumeration,
+vulnerability analysis and security reporting.
+
+## Current Development
+
+Milestone 2 - Backend Foundation (complete)
+
+### Implemented
+
+- FastAPI application
+- SQLite database integration
+- SQLAlchemy data models
+- Network asset registration
+- Scan record management
+- Security finding management
+- CVE identifier validation
+- CVSS score validation
+- Dashboard summary endpoint
+- Automated API tests
+
+### Technology
+
+- Python
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Pydantic
+- Pytest
+- C++ (planned)
+
+## Project Structure
+
+- backend/ - API and database
+- cpp-engine/ - C++ network engine
+- frontend/ - Web interface
+- database/ - Local database
+- docs/ - Technical documentation
+- screenshots/ - Application screenshots
+
+## Running Locally
+
+Clone the repository and enter its directory.
+
+Create and activate a virtual environment:
+
+    python3 -m venv .venv
+    source .venv/bin/activate
+
+Install dependencies:
+
+    pip install -r backend/requirements.txt
+
+Start the backend:
+
+    PYTHONPATH=backend uvicorn app.main:app --app-dir backend --reload
+
+Open the API documentation:
+
+    http://127.0.0.1:8000/docs
+
+## Running Tests
+
+    PYTHONPATH=backend python -m pytest backend/tests -q
+
+## Security Scope
+
+NetSentry is intended for authorized security assessments
+and isolated lab environments.
+
+The initial asset registration API accepts private IP
+addresses only. Actual scanning functionality will be
+implemented in later development milestones.
+
+## Development Status
+
+This project is under active development. Features are
+added and tested incrementally.
