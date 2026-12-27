@@ -1,5 +1,7 @@
 # NetSentry
 
+![Python](https://img.shields.io/badge/Python-3.14-3776ab) ![C++](https://img.shields.io/badge/C++-17-00599c) ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688) ![tests](https://img.shields.io/badge/tests-50_passing-2ea44f) ![platform](https://img.shields.io/badge/platform-Kali_Linux-557c94)
+
 **Network Security Assessment & Vulnerability Intelligence Platform**
 
 NetSentry discovers hosts on a private network, scans their ports, matches
@@ -33,13 +35,20 @@ flowchart LR
 
 ## Screenshots
 
-![findings](<screenshots/findings.png>)
+<p align="center">
+  <img src="screenshots/login.png" alt="Sign in" width="80%">
+  <br><b>Sign in</b>
+</p>
 
-![login](<screenshots/login.png>)
-
-![overview](<screenshots/overview.png>)
-
-![report](<screenshots/report.png>)
+<table>
+<tr>
+<td width="50%" align="center" valign="top"><img src="screenshots/overview.png" alt="Overview dashboard" width="100%"><br><b>Overview dashboard</b></td>
+<td width="50%" align="center" valign="top"><img src="screenshots/findings.png" alt="Findings" width="100%"><br><b>Findings</b></td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top"><img src="screenshots/report.png" alt="PDF report" width="100%"><br><b>PDF report</b></td>
+</tr>
+</table>
 
 ## Requirements
 
