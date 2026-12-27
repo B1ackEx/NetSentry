@@ -18,6 +18,8 @@ def client(monkeypatch):
     monkeypatch.setattr(settings, "api_key", SecretStr("test-admin"))
     monkeypatch.setattr(settings, "viewer_key", SecretStr("test-viewer"))
     monkeypatch.setattr(settings, "ai_api_key", None)
+    from app.security import FAILURES
+    FAILURES.clear()
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -390,3 +392,40 @@ def test_pdf_report_handles_hostile_text(client):
 def test_report_needs_a_key(client):
     response = client.get("/api/v1/reports/pdf", headers={"X-API-Key": ""})
     assert response.status_code == 401
+
+
+def test_security_headers(client):
+    headers = client.get("/").headers
+    assert headers["X-Frame-Options"] == "DENY"
+    assert "script-src 'self'" in headers["Content-Security-Policy"]
+
+
+def test_unknown_host_is_rejected(client):
+    response = client.get("/api/v1/health", headers={"Host": "evil.example"})
+    assert response.status_code == 400
+
+
+def test_repeated_wrong_keys_are_limited(client):
+    for _ in range(10):
+        client.get("/api/v1/assets", headers={"X-API-Key": "wrong"})
+    assert client.get("/api/v1/assets").status_code == 429
+
+
+def test_full_workflow(client, monkeypatch):
+    base = "app.routers.scans."
+    host = {"ip": "10.0.3.1", "up": True,
+            "open_ports": [{"port": 22, "banner": ""}]}
+    service = {"port": 22, "product": "OpenSSH", "version": "9.2",
+               "cpe": "test-cpe"}
+    match = {"cve_id": "CVE-2000-0002", "cvss_score": 8.0, "severity": "high",
+             "description": "Test record", "reference_urls": []}
+    monkeypatch.setattr(base + "run_scan", lambda *a: {"hosts": [host]})
+    monkeypatch.setattr(base + "detect_services", lambda *a: [dict(service)])
+    monkeypatch.setattr(base + "search_cves", lambda cpe: [dict(match)])
+    scan = f"/api/v1/scans/{queue_scan(client, '10.0.3.1')}"
+    assert client.post(scan + "/run").json()["status"] == "completed"
+    assert client.post(scan + "/analyze").json()["findings_added"] == 1
+    top = client.get("/api/v1/insights/priorities").json()
+    assert top[0]["cve_id"] == "CVE-2000-0002"
+    report = client.get("/api/v1/reports/pdf")
+    assert report.content.startswith(b"%PDF")

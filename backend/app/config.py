@@ -1,5 +1,5 @@
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr | None = None
     ai_base_url: str = "https://api.groq.com/openai/v1"
     ai_model: str = "openai/gpt-oss-20b"
+
+    @field_validator("ai_base_url")
+    @classmethod
+    def https_only(cls, value):
+        if not value.startswith("https://"):
+            raise ValueError("ai_base_url must use https.")
+        return value
 
 
 settings = Settings()

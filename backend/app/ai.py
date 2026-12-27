@@ -41,7 +41,7 @@ def ask_ai(prompt, private_names=()):
             "Content-Type": "application/json",
             "User-Agent": "NetSentry"})
     try:
-        with urlopen(request, timeout=45) as response:
+        with urlopen(request, timeout=45) as response:  # nosec B310
             data = json.load(response)
         text = (data["choices"][0]["message"]["content"] or "").strip()
         return (text, None) if text else (None, "AI returned no text.")

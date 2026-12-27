@@ -25,3 +25,25 @@ def test_parse_cve():
         "metrics": {"cvssMetricV31": [{"type": "Primary", "cvssData": {
             "baseScore": 9.8, "baseSeverity": "CRITICAL"}}]}})
     assert (result["severity"], result["cvss_score"]) == ("critical", 9.8)
+
+
+def test_xml_entities_are_rejected():
+    from defusedxml import EntitiesForbidden
+
+    xml = '<!DOCTYPE a [<!ENTITY x "y">]><nmaprun>&x;</nmaprun>'
+    try:
+        parse_nmap(xml)
+        raise AssertionError("entity was accepted")
+    except EntitiesForbidden:
+        pass
+
+
+def test_ai_address_must_be_https():
+    from pydantic import ValidationError
+    from app.config import Settings
+
+    try:
+        Settings(ai_base_url="file:///etc/passwd")
+        raise AssertionError("unsafe address was accepted")
+    except ValidationError:
+        pass

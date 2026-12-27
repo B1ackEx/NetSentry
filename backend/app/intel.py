@@ -1,9 +1,9 @@
 """Service version detection (Nmap) and CVE lookup (NVD API 2.0)."""
 import json
 import re
-import subprocess
+import subprocess  # nosec B404
 import time
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -52,12 +52,13 @@ def detect_services(ip, ports):
     command = ["nmap", "-Pn", "-sT", "-sV", "-p", ",".join(map(str, ports)),
                "--host-timeout", "90s", "-oX", "-", ip]
     try:
-        done = subprocess.run(command, capture_output=True, text=True,
+        done = subprocess.run(command, capture_output=True, text=True,  # nosec B603
                               timeout=120)
         if done.returncode:
             raise IntelError(done.stderr.strip() or "Nmap failed.")
         return parse_nmap(done.stdout)
-    except (OSError, subprocess.TimeoutExpired, ET.ParseError) as error:
+    except (OSError, subprocess.TimeoutExpired, ET.ParseError,
+            ValueError) as error:
         raise IntelError(str(error))
 
 
@@ -94,7 +95,7 @@ def search_cves(cpe):
     if key:
         headers["apiKey"] = key.get_secret_value()
     try:
-        with urlopen(Request(url, headers=headers), timeout=30) as response:
+        with urlopen(Request(url, headers=headers), timeout=30) as response:  # nosec B310
             data = json.load(response)
         return [parse_cve(item["cve"]) for item in data["vulnerabilities"]]
     except (OSError, ValueError, KeyError) as error:

@@ -1,8 +1,12 @@
 import json
-import subprocess
+import subprocess  # nosec B404
+import threading
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2] / "cpp-engine/build/netsentry-scan"
+
+
+SCAN_LOCK = threading.Lock()  # one scan at a time
 
 
 class EngineError(Exception):
@@ -15,8 +19,9 @@ def run_scan(target, ports, banners=False):
     if banners:
         command.append("--banners")
     try:
-        done = subprocess.run(command, capture_output=True, text=True,
-                              timeout=120)
+        with SCAN_LOCK:
+            done = subprocess.run(command, capture_output=True, text=True,  # nosec B603
+                                  timeout=120)
         if done.returncode:
             raise EngineError(done.stderr.strip() or "Scan engine failed.")
         return json.loads(done.stdout)

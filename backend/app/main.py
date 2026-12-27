@@ -42,6 +42,33 @@ async def log_requests(request: Request, call_next):
         }))
 
 
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+
+CSP = ("default-src 'self'; script-src 'self'; "
+       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data:; "
+       "object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    # The interactive API docs load scripts from a CDN
+    if request.url.path not in ("/docs", "/redoc"):
+        response.headers["Content-Security-Policy"] = CSP
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# Rejects unexpected Host headers, which blocks DNS rebinding
+app.add_middleware(TrustedHostMiddleware,
+                   allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+
 @app.get("/api/v1/health", tags=["System"])
 def health_check():
     return {
