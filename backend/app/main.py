@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Request
 
 from .config import settings
 from .security import require_key
-from .routers import assets, dashboard, findings, insights, scans
+from .routers import assets, dashboard, findings, insights, reports, scans
 
 
 app = FastAPI(
@@ -61,3 +61,14 @@ app.include_router(dashboard.router, prefix="/api/v1",
                    dependencies=protected)
 app.include_router(insights.router, prefix="/api/v1",
                    dependencies=protected)
+
+app.include_router(reports.router, prefix="/api/v1",
+                   dependencies=protected)
+
+# Mounted last so that API routes take priority
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/", StaticFiles(
+    directory=Path(__file__).resolve().parents[2] / "frontend", html=True))

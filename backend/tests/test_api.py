@@ -369,3 +369,24 @@ def test_compare_only_ports_checked_twice():
     result = compare(old, new)
     assert result["newly_open"] == [22]
     assert result["no_longer_open"] == []
+
+
+def test_dashboard_page_is_served(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "NetSentry" in response.text
+
+
+def test_pdf_report_handles_hostile_text(client):
+    asset = make_asset(client, "10.0.2.1")
+    client.post("/api/v1/findings", json={
+        "asset_id": asset, "title": "<b>unclosed & odd",
+        "description": "<script>test</script>"})
+    response = client.get("/api/v1/reports/pdf")
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")
+
+
+def test_report_needs_a_key(client):
+    response = client.get("/api/v1/reports/pdf", headers={"X-API-Key": ""})
+    assert response.status_code == 401

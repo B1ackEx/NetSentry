@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetSentry</title>
+<meta name="description" content="Discover assets, scan services and prioritise vulnerabilities on your own network.">
+<meta name="theme-color" content="#0b111f">
+<meta property="og:title" content="NetSentry">
+<meta property="og:description" content="Network security assessment dashboard.">
+<meta property="og:image" content="/preview.svg">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'><rect width='8' height='8' rx='2' fill='%23709bff'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <strong>NetSentry</strong>
+  <a href="#overview">Overview</a><a href="#assets">Assets</a>
+  <a href="#scans">Scans</a><a href="#findings">Findings</a>
+  <a href="#assistant">Assistant</a><a href="#reports">Reports</a>
+  <button id="signout" class="quiet">Sign out</button>
+</nav>
+<main id="view" aria-live="polite"></main>
+<dialog id="drawer"></dialog>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

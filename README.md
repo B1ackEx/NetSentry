@@ -118,3 +118,8 @@ Priority scores are a transparent project heuristic, not an industry standard.
 AI text is optional: set NETSENTRY_AI_API_KEY (Groq by default). IP addresses
 and registered hostnames are redacted before a request is sent. Without AI,
 template summaries are returned.
+
+## Reports
+
+Download a PDF from the Reports page, or GET /api/v1/reports/pdf. It is built
+from stored records; an AI summary is optional and labelled.

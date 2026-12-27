@@ -34,6 +34,9 @@ def reply(text, reason, template, evidence):
 
 
 def facts(db):
+    top = priorities(db, 5)
+    for item in top:
+        item["description"] = db.get(Finding, item["finding_id"]).description[:300]
     rows = db.execute(
         select(Finding.severity, Finding.verification, func.count())
         .where(Finding.status == FindingStatus.open)
@@ -43,7 +46,7 @@ def facts(db):
         "open_findings": [
             {"severity": s.value, "verification": v, "count": n}
             for s, v, n in rows],
-        "top_priorities": priorities(db, 8)}
+        "top_priorities": top}
 
 
 def overview(data):
