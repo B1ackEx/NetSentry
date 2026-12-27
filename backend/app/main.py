@@ -7,7 +7,7 @@ from fastapi import Depends, FastAPI, Request
 
 from .config import settings
 from .security import require_key
-from .routers import assets, dashboard, findings, scans
+from .routers import assets, dashboard, findings, insights, scans
 
 
 app = FastAPI(
@@ -58,4 +58,6 @@ app.include_router(scans.router, prefix="/api/v1",
 app.include_router(findings.router, prefix="/api/v1",
                    dependencies=protected)
 app.include_router(dashboard.router, prefix="/api/v1",
+                   dependencies=protected)
+app.include_router(insights.router, prefix="/api/v1",
                    dependencies=protected)

@@ -17,6 +17,7 @@ from app.models import Base
 def client(monkeypatch):
     monkeypatch.setattr(settings, "api_key", SecretStr("test-admin"))
     monkeypatch.setattr(settings, "viewer_key", SecretStr("test-viewer"))
+    monkeypatch.setattr(settings, "ai_api_key", None)
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -312,3 +313,59 @@ def test_confirming_needs_a_note(client):
     assert client.patch(url, json=body).status_code == 422
     body["verification_note"] = "Checked the installed package version."
     assert client.patch(url, json=body).json()["verification"] == "confirmed"
+
+
+def add_finding(client, ip, **extra):
+    asset = client.post("/api/v1/assets",
+                        json={"ip_address": ip, **extra}).json()["id"]
+    return client.post("/api/v1/findings", json={
+        "asset_id": asset, "title": "Test finding",
+        "description": "Test record", "severity": "high"}).json()["id"]
+
+
+def test_priority_uses_asset_importance(client):
+    add_finding(client, "10.0.1.1", criticality="low")
+    important = add_finding(client, "10.0.1.2", criticality="critical")
+    top = client.get("/api/v1/insights/priorities").json()[0]
+    assert top["finding_id"] == important
+
+
+def test_explain_works_without_ai(client):
+    url = f"/api/v1/insights/findings/{add_finding(client, '10.0.1.3')}"
+    assert client.post(url + "/explain").json()["source"] == "template"
+
+
+def test_ai_explanation_is_cached(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr("app.routers.insights.ask_ai",
+                        lambda *a: (calls.append(a) or "Explained", None))
+    url = f"/api/v1/insights/findings/{add_finding(client, '10.0.1.4')}"
+    for _ in range(2):
+        assert client.post(url + "/explain").json()["source"] == "ai"
+    assert len(calls) == 1
+
+
+def test_summary_and_questions_have_fallback(client):
+    add_finding(client, "10.0.1.5")
+    for path, body in (("summary", None),
+                       ("ask", {"question": "What should I fix first?"})):
+        result = client.post(f"/api/v1/insights/{path}", json=body).json()
+        assert "1 open findings" in result["text"]
+
+
+def test_private_details_are_redacted():
+    from app.ai import redact
+
+    text = redact("Lab-PC at 192.168.1.5 and fd00::10", ["lab-pc"])
+    assert text == "[host] at [address] and [address]"
+
+
+def test_compare_only_ports_checked_twice():
+    from app.analysis import compare
+
+    old = {"ports_requested": "22,80", "open_ports": [{"port": 80}]}
+    new = {"ports_requested": "22,443",
+           "open_ports": [{"port": 22}, {"port": 443}]}
+    result = compare(old, new)
+    assert result["newly_open"] == [22]
+    assert result["no_longer_open"] == []

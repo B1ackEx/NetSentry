@@ -240,6 +240,8 @@ class Finding(Base):
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     reference_urls: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
+    ai_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     remediation: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )

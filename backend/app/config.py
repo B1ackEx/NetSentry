@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     api_key: SecretStr | None = None
     viewer_key: SecretStr | None = None
     nvd_api_key: SecretStr | None = None
+    ai_api_key: SecretStr | None = None
+    ai_base_url: str = "https://api.groq.com/openai/v1"
+    ai_model: str = "openai/gpt-oss-20b"
 
 
 settings = Settings()

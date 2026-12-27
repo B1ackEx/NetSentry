@@ -71,6 +71,7 @@ def update_finding(finding_id: int, data: FindingUpdate,
     if note:
         finding.evidence = (
             f"{finding.evidence or ''}\nVerification: {note}".strip())
+    finding.ai_explanation = None  # the old text may now be wrong
     for name, value in changes.items():
         setattr(finding, name, value)
     db.commit()

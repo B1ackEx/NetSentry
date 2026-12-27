@@ -111,3 +111,10 @@ Set NETSENTRY_NVD_API_KEY in .env for a higher rate limit (optional).
 
 This product uses data from the NVD API but is not endorsed or certified by
 the NVD.
+
+## Risk Analysis and AI Assistant
+
+Priority scores are a transparent project heuristic, not an industry standard.
+AI text is optional: set NETSENTRY_AI_API_KEY (Groq by default). IP addresses
+and registered hostnames are redacted before a request is sent. Without AI,
+template summaries are returned.
