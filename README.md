@@ -10,6 +10,8 @@ reports from a web dashboard.
 
 ## Features
 
+<img width="800" height="450" alt="netsentry_demo" src="https://github.com/user-attachments/assets/ff2867a2-cc2b-4eb5-ac15-956312cd6c1d" />
+
 - Asset inventory with importance levels and host discovery
 - C++ multithreaded TCP connect scanner with rate limits
 - Nmap service version detection and NVD CVE lookup
