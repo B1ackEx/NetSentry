@@ -75,6 +75,15 @@ Set NETSENTRY_API_KEY (full access) and, optionally, NETSENTRY_VIEWER_KEY
 (read-only) in a .env file in the project root. Send the key in the
 X-API-Key header. Never commit the .env file.
 
+## Scan Engine
+
+Build it before running scans or tests:
+
+    cmake -S cpp-engine -B cpp-engine/build
+    cmake --build cpp-engine/build
+
+It performs TCP connect scans of private IPv4 addresses, at most a /24.
+
 ## Running Tests
 
     PYTHONPATH=backend python -m pytest backend/tests -q

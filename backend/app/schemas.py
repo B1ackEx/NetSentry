@@ -83,6 +83,7 @@ class ScanRead(BaseModel):
     summary: str | None
     created_at: datetime
     completed_at: datetime | None
+    results: dict | None
 
 
 class FindingCreate(BaseModel):
@@ -167,3 +168,11 @@ class FindingUpdate(BaseModel):
         if value is None:
             raise ValueError("Status cannot be null.")
         return value
+
+
+class ScanRun(BaseModel):
+    ports: str | None = Field(default=None, pattern=r"^[0-9,-]{1,200}$")
+
+
+class Discovery(BaseModel):
+    cidr: str = Field(max_length=18, pattern=r"^[0-9./]+$")

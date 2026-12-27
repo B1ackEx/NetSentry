@@ -8,6 +8,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
     String,
     Text,
 )
@@ -172,6 +173,8 @@ class Scan(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+    results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

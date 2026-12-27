@@ -28,3 +28,6 @@ htmlcov/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# C++ build output
+cpp-engine/build/

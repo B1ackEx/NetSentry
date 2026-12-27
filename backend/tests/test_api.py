@@ -245,3 +245,40 @@ def test_viewer_is_read_only(client):
 def test_unconfigured_server_rejects_requests(client, monkeypatch):
     monkeypatch.setattr(settings, "api_key", None)
     assert client.get("/api/v1/assets").status_code == 503
+
+
+def queue_scan(client, ip):
+    body = {"asset_id": make_asset(client, ip), "scan_type": "port_scan"}
+    return client.post("/api/v1/scans", json=body).json()["id"]
+
+
+def test_run_scan_saves_results_once(client, monkeypatch):
+    host = {"ip": "10.0.0.6", "up": True, "open_ports": []}
+    monkeypatch.setattr("app.routers.scans.run_scan",
+                        lambda *args: {"hosts": [host]})
+    url = f"/api/v1/scans/{queue_scan(client, '10.0.0.6')}/run"
+    result = client.post(url).json()
+    assert result["status"] == "completed"
+    assert result["results"]["up"] is True
+    assert client.post(url).status_code == 409
+
+
+def test_engine_failure_marks_scan_failed(client, monkeypatch):
+    from app.engine import EngineError
+
+    def broken(*args):
+        raise EngineError("engine missing")
+
+    monkeypatch.setattr("app.routers.scans.run_scan", broken)
+    scan_id = queue_scan(client, "10.0.0.7")
+    result = client.post(f"/api/v1/scans/{scan_id}/run").json()
+    assert result["status"] == "failed"
+
+
+def test_discovery_registers_hosts(client, monkeypatch):
+    monkeypatch.setattr(
+        "app.routers.scans.run_scan",
+        lambda *args: {"hosts": [{"ip": "10.0.0.8", "up": True}]})
+    result = client.post("/api/v1/scans/discover",
+                         json={"cidr": "10.0.0.0/24"})
+    assert result.json()["added"] == ["10.0.0.8"]

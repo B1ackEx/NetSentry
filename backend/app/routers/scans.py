@@ -1,14 +1,16 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..engine import EngineError, run_scan
 from ..listing import get_or_404, paginate
-from ..models import Scan, ScanStatus, utc_now
-from ..schemas import ScanCreate, ScanRead, ScanStatusUpdate
-from ..services import create_scan
+from ..models import Asset, AssetStatus, Scan, ScanStatus, ScanType, utc_now
+from ..schemas import (AssetCreate, Discovery, ScanCreate, ScanRead,
+                       ScanRun, ScanStatusUpdate)
+from ..services import create_asset, create_scan
 
 router = APIRouter(prefix="/scans", tags=["Scans"])
 
@@ -56,6 +58,66 @@ def update_scan_status(scan_id: int, data: ScanStatusUpdate,
     scan.status = data.status
     if data.status in (ScanStatus.completed, ScanStatus.failed):
         scan.completed_at = utc_now()
+    db.commit()
+    db.refresh(scan)
+    return scan
+
+
+DISCOVERY_PORTS = "22,80,443,445,3389"
+COMMON_PORTS = ("21,22,23,25,53,80,110,139,143,443,445,993,995,"
+                "3306,3389,5432,8000,8080,8443")
+
+
+@router.post("/discover")
+def discover(data: Discovery, db: Session = Depends(get_db)):
+    try:
+        report = run_scan(data.cidr, DISCOVERY_PORTS)
+    except EngineError as error:
+        raise HTTPException(400, str(error))
+
+    up = [host["ip"] for host in report["hosts"] if host["up"]]
+    added = []
+    for ip in up:
+        if db.scalar(select(Asset.id).where(Asset.ip_address == ip)):
+            continue
+        try:
+            create_asset(db, AssetCreate(ip_address=ip))
+            added.append(ip)
+        except (ValueError, HTTPException):
+            pass  # for example loopback, which is not a valid asset
+    return {"hosts_up": up, "added": added}
+
+
+@router.post("/{scan_id}/run", response_model=ScanRead)
+def run_queued_scan(scan_id: int, data: ScanRun | None = None,
+                    db: Session = Depends(get_db)):
+    scan = get_or_404(db, Scan, scan_id)
+    # Claim the scan in one statement so it cannot run twice
+    claimed = db.execute(
+        update(Scan)
+        .where(Scan.id == scan_id, Scan.status == ScanStatus.queued)
+        .values(status=ScanStatus.running)).rowcount
+    db.commit()
+    if not claimed:
+        raise HTTPException(409, "Only queued scans can be run.")
+    db.refresh(scan)
+
+    asset = db.get(Asset, scan.asset_id)
+    default = (DISCOVERY_PORTS if scan.scan_type == ScanType.discovery
+               else COMMON_PORTS)
+    ports = data.ports if data and data.ports else default
+    try:
+        host = run_scan(
+            asset.ip_address, ports,
+            scan.scan_type == ScanType.service_detection)["hosts"][0]
+        scan.results = {"ports_requested": ports, **host}
+        scan.status = ScanStatus.completed
+        if host["up"]:
+            asset.status = AssetStatus.active
+    except EngineError as error:
+        scan.results = {"error": str(error)}
+        scan.status = ScanStatus.failed
+    scan.completed_at = utc_now()
     db.commit()
     db.refresh(scan)
     return scan
