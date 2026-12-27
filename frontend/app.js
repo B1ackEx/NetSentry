@@ -142,8 +142,8 @@ const pages = {
     const cidr = h("input", { placeholder: "192.168.56.0/24", "aria-label": "Network to discover" });
     const scan = async (asset, type) => {
       const created = await api("scans", "POST", { asset_id: asset.id, scan_type: type });
-      const done = await api(`scans/${created.id}/run`, "POST");
-      toast(`Scan ${done.status}`);
+      await api(`scans/${created.id}/run?background=true`, "POST");
+      toast("Scan started");
       location.hash = "scans";
     };
     return [
@@ -169,13 +169,19 @@ const pages = {
   async scans() {
     const [scans, assets] = await Promise.all([api("scans?limit=50"), api("assets?limit=100")]);
     const address = (id) => assets.find((a) => a.id === id)?.ip_address || `Asset ${id}`;
+    const busy = scans.some((x) => x.status === "running");
+    document.body.classList.toggle("polling", busy);
+    clearTimeout(window.scanTimer);
+    if (busy) window.scanTimer = setTimeout(() => {
+      if (location.hash === "#scans") render();
+    }, 2000);
     const out = h("p", { class: "text" });
     return [
       h("h1", {}, "Scan history"), out,
       table(["Scan", "Asset", "Status", "Open ports", "Actions"], scans.map((s) => {
         const ports = s.results?.open_ports || [];
         const previous = scans.find((o) => o.id < s.id && o.asset_id === s.asset_id && o.status === "completed");
-        return [s.id, address(s.asset_id), s.status, ports.map((p) => p.port).join(", ") || "None",
+        return [s.id, address(s.asset_id), s.status === "running" ? h("span", { class: "running" }, "running") : s.status, ports.map((p) => p.port).join(", ") || "None",
           h("span", {},
             s.status === "completed" && ports.length ? button("Look up CVEs", async () => {
               const r = await api(`scans/${s.id}/analyze`, "POST");

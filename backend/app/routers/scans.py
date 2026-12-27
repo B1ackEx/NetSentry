@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -89,8 +89,29 @@ def discover(data: Discovery, db: Session = Depends(get_db)):
     return {"hosts_up": up, "added": added}
 
 
+def perform_scan(bind, scan_id, ports):
+    # Uses its own session because the request may already be finished
+    with Session(bind) as db:
+        scan = db.get(Scan, scan_id)
+        asset = db.get(Asset, scan.asset_id)
+        try:
+            host = run_scan(
+                asset.ip_address, ports,
+                scan.scan_type == ScanType.service_detection)["hosts"][0]
+            scan.results = {"ports_requested": ports, **host}
+            scan.status = ScanStatus.completed
+            if host["up"]:
+                asset.status = AssetStatus.active
+        except Exception as error:  # never leave a scan stuck as running
+            scan.results = {"error": str(error)}
+            scan.status = ScanStatus.failed
+        scan.completed_at = utc_now()
+        db.commit()
+
+
 @router.post("/{scan_id}/run", response_model=ScanRead)
-def run_queued_scan(scan_id: int, data: ScanRun | None = None,
+def run_queued_scan(scan_id: int, tasks: BackgroundTasks,
+                    data: ScanRun | None = None, background: bool = False,
                     db: Session = Depends(get_db)):
     scan = get_or_404(db, Scan, scan_id)
     # Claim the scan in one statement so it cannot run twice
@@ -103,24 +124,14 @@ def run_queued_scan(scan_id: int, data: ScanRun | None = None,
         raise HTTPException(409, "Only queued scans can be run.")
     db.refresh(scan)
 
-    asset = db.get(Asset, scan.asset_id)
     default = (DISCOVERY_PORTS if scan.scan_type == ScanType.discovery
                else COMMON_PORTS)
     ports = data.ports if data and data.ports else default
-    try:
-        host = run_scan(
-            asset.ip_address, ports,
-            scan.scan_type == ScanType.service_detection)["hosts"][0]
-        scan.results = {"ports_requested": ports, **host}
-        scan.status = ScanStatus.completed
-        if host["up"]:
-            asset.status = AssetStatus.active
-    except EngineError as error:
-        scan.results = {"error": str(error)}
-        scan.status = ScanStatus.failed
-    scan.completed_at = utc_now()
-    db.commit()
-    db.refresh(scan)
+    if background:
+        tasks.add_task(perform_scan, db.get_bind(), scan_id, ports)
+    else:
+        perform_scan(db.get_bind(), scan_id, ports)
+        db.refresh(scan)
     return scan
 
 

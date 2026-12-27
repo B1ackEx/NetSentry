@@ -429,3 +429,19 @@ def test_full_workflow(client, monkeypatch):
     assert top[0]["cve_id"] == "CVE-2000-0002"
     report = client.get("/api/v1/reports/pdf")
     assert report.content.startswith(b"%PDF")
+
+
+def test_background_scan(client, monkeypatch):
+    host = {"ip": "10.0.4.1", "up": True, "open_ports": []}
+    monkeypatch.setattr("app.routers.scans.run_scan",
+                        lambda *a: {"hosts": [host]})
+    url = f"/api/v1/scans/{queue_scan(client, '10.0.4.1')}"
+    started = client.post(url + "/run?background=true")
+    assert started.json()["status"] == "running"
+    assert client.get(url).json()["status"] == "completed"
+
+
+def test_unexpected_error_marks_scan_failed(client, monkeypatch):
+    monkeypatch.setattr("app.routers.scans.run_scan", lambda *a: {})
+    url = f"/api/v1/scans/{queue_scan(client, '10.0.4.2')}"
+    assert client.post(url + "/run").json()["status"] == "failed"

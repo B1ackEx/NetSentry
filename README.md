@@ -1,6 +1,8 @@
 # NetSentry
 
-![Python](https://img.shields.io/badge/Python-3.14-3776ab) ![C++](https://img.shields.io/badge/C++-17-00599c) ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688) ![tests](https://img.shields.io/badge/tests-50_passing-2ea44f) ![platform](https://img.shields.io/badge/platform-Kali_Linux-557c94)
+![CI](https://github.com/B1ackEx/NetSentry/actions/workflows/ci.yml/badge.svg)
+
+![Python](https://img.shields.io/badge/Python-3.14-3776ab) ![C++](https://img.shields.io/badge/C++-17-00599c) ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688) ![tests](https://img.shields.io/badge/tests-52_passing-2ea44f) ![platform](https://img.shields.io/badge/platform-Kali_Linux-557c94)
 
 **Network Security Assessment & Vulnerability Intelligence Platform**
 
@@ -128,11 +130,11 @@ permission to assess.
 - No user accounts or TLS; run it on localhost
 - NVD gaps and backported fixes cause misses and false positives
 - Priority score is a project heuristic
-- Scans run while the request waits
+- A scan interrupted by a server restart stays marked running
 
 ## Future improvements
 
-Background scan jobs, scheduled scans, user accounts, IPv6 and CI.
+scheduled scans, user accounts, IPv6.
 
 ---
 
