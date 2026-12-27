@@ -232,6 +232,14 @@ class Finding(Base):
         nullable=False
     )
 
+    verification: Mapped[str] = mapped_column(
+        String(20), default="unverified", server_default="unverified",
+        nullable=False
+    )
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reference_urls: Mapped[list | None] = mapped_column(JSON, nullable=True)
+
     remediation: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )

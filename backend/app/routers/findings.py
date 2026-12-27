@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,7 @@ def list_findings(
     asset_id: int | None = None,
     severity: Severity | None = None,
     status: FindingStatus | None = None,
+    verification: str | None = None,
     sort: Literal["id", "severity", "cvss_score"] = "id",
     order: Literal["asc", "desc"] = "desc",
     offset: int = Query(default=0, ge=0),
@@ -42,7 +43,8 @@ def list_findings(
     statement = select(Finding)
     for column, value in ((Finding.asset_id, asset_id),
                           (Finding.severity, severity),
-                          (Finding.status, status)):
+                          (Finding.status, status),
+                          (Finding.verification, verification)):
         if value is not None:
             statement = statement.where(column == value)
     if q:
@@ -62,7 +64,14 @@ def get_finding(finding_id: int, db: Session = Depends(get_db)):
 def update_finding(finding_id: int, data: FindingUpdate,
                    db: Session = Depends(get_db)):
     finding = get_or_404(db, Finding, finding_id)
-    for name, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    note = changes.pop("verification_note", None)
+    if changes.get("verification") == "confirmed" and not note:
+        raise HTTPException(422, "Confirming needs a verification_note.")
+    if note:
+        finding.evidence = (
+            f"{finding.evidence or ''}\nVerification: {note}".strip())
+    for name, value in changes.items():
         setattr(finding, name, value)
     db.commit()
     db.refresh(finding)

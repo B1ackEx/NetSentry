@@ -101,3 +101,13 @@ implemented in later development milestones.
 
 This project is under active development. Features are
 added and tested incrementally.
+
+## Vulnerability Intelligence
+
+Run a scan, then POST /api/v1/scans/{id}/analyze. Nmap detects versions and
+the NVD API supplies CVEs. Matches are "potential" until verified: backported
+fixes cause false positives and incomplete NVD data causes misses.
+Set NETSENTRY_NVD_API_KEY in .env for a higher rate limit (optional).
+
+This product uses data from the NVD API but is not endorsed or certified by
+the NVD.

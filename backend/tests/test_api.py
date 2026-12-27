@@ -282,3 +282,33 @@ def test_discovery_registers_hosts(client, monkeypatch):
     result = client.post("/api/v1/scans/discover",
                          json={"cidr": "10.0.0.0/24"})
     assert result.json()["added"] == ["10.0.0.8"]
+
+
+def test_analyze_creates_potential_findings_once(client, monkeypatch):
+    host = {"ip": "10.0.0.20", "up": True,
+            "open_ports": [{"port": 22, "banner": ""}]}
+    service = {"port": 22, "product": "OpenSSH", "version": "9.2p1",
+               "cpe": "test-cpe"}
+    match = {"cve_id": "CVE-2000-0001", "cvss_score": 7.5,
+             "severity": "high", "description": "Test record",
+             "reference_urls": []}
+    base = "app.routers.scans."
+    monkeypatch.setattr(base + "run_scan", lambda *a: {"hosts": [host]})
+    monkeypatch.setattr(base + "detect_services", lambda *a: [dict(service)])
+    monkeypatch.setattr(base + "search_cves", lambda cpe: [dict(match)])
+    url = f"/api/v1/scans/{queue_scan(client, '10.0.0.20')}"
+    client.post(url + "/run")
+    assert client.post(url + "/analyze").json()["findings_added"] == 1
+    assert client.post(url + "/analyze").json()["findings_added"] == 0
+    assert client.get("/api/v1/dashboard/risk").json() == []
+
+
+def test_confirming_needs_a_note(client):
+    finding = client.post("/api/v1/findings", json={
+        "asset_id": make_asset(client, "10.0.0.21"),
+        "title": "Manual check", "description": "Test record"}).json()
+    url = f"/api/v1/findings/{finding['id']}"
+    body = {"verification": "confirmed"}
+    assert client.patch(url, json=body).status_code == 422
+    body["verification_note"] = "Checked the installed package version."
+    assert client.patch(url, json=body).json()["verification"] == "confirmed"

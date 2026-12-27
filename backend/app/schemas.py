@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 import ipaddress
 import re
 
@@ -129,6 +130,10 @@ class FindingRead(BaseModel):
     cve_id: str | None
     status: FindingStatus
     remediation: str | None
+    verification: str
+    port: int | None
+    evidence: str | None
+    reference_urls: list[str] | None
     created_at: datetime
     updated_at: datetime
 
@@ -162,7 +167,11 @@ class FindingUpdate(BaseModel):
     status: FindingStatus | None = None
     remediation: str | None = None
 
-    @field_validator("status")
+    verification: Literal["potential", "confirmed"] | None = None
+    verification_note: str | None = Field(
+        default=None, min_length=10, max_length=1000)
+
+    @field_validator("status", "verification")
     @classmethod
     def not_null(cls, value):
         if value is None:

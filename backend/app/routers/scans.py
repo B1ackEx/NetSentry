@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..engine import EngineError, run_scan
+from ..intel import IntelError, detect_services, search_cves
 from ..listing import get_or_404, paginate
-from ..models import Asset, AssetStatus, Scan, ScanStatus, ScanType, utc_now
+from ..models import Asset, AssetStatus, Finding, Scan, ScanStatus, ScanType, utc_now
 from ..schemas import (AssetCreate, Discovery, ScanCreate, ScanRead,
                        ScanRun, ScanStatusUpdate)
 from ..services import create_asset, create_scan
@@ -121,3 +122,50 @@ def run_queued_scan(scan_id: int, data: ScanRun | None = None,
     db.commit()
     db.refresh(scan)
     return scan
+
+
+@router.post("/{scan_id}/analyze")
+def analyze_scan(scan_id: int, db: Session = Depends(get_db)):
+    scan = get_or_404(db, Scan, scan_id)
+    open_ports = (scan.results or {}).get("open_ports")
+    if scan.status != ScanStatus.completed or not open_ports:
+        raise HTTPException(409, "Needs a completed scan with open ports.")
+    asset = db.get(Asset, scan.asset_id)
+    try:
+        services = detect_services(asset.ip_address,
+                                   [p["port"] for p in open_ports])
+    except IntelError as error:
+        raise HTTPException(502, str(error))
+
+    added, errors = 0, []
+    for service in services:
+        if not service["cpe"]:
+            service["lookup"] = "skipped: no specific version detected"
+            continue
+        try:
+            matches = search_cves(service["cpe"])
+        except IntelError as error:
+            errors.append({"port": service["port"], "error": str(error)})
+            service["lookup"] = "failed"
+            continue
+        matches.sort(key=lambda m: m["cvss_score"] or 0, reverse=True)
+        service["lookup"] = f"{len(matches)} matches, up to 50 saved"
+        for match in matches[:50]:
+            exists = db.scalar(select(Finding.id).where(
+                Finding.asset_id == asset.id,
+                Finding.cve_id == match["cve_id"],
+                Finding.port == service["port"]))
+            if exists:
+                continue
+            title = (f"{match['cve_id']} may affect "
+                     f"{service['product']} {service['version']}")
+            db.add(Finding(
+                asset_id=asset.id, scan_id=scan.id, title=title[:200],
+                port=service["port"], verification="potential",
+                evidence=f"Nmap reported {service['cpe']} on port "
+                         f"{service['port']}. Not confirmed.",
+                **match))
+            added += 1
+    scan.results = {**scan.results, "services": services}
+    db.commit()
+    return {"services": services, "findings_added": added, "errors": errors}

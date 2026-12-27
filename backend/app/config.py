@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     api_version: str = "1.0.0"
     api_key: SecretStr | None = None
     viewer_key: SecretStr | None = None
+    nvd_api_key: SecretStr | None = None
 
 
 settings = Settings()

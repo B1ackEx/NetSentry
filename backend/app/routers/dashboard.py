@@ -66,7 +66,8 @@ def asset_risk(db: Session = Depends(get_db)):
     rows = db.execute(
         select(Asset.id, Asset.ip_address, Finding.severity, func.count())
         .join(Finding, Finding.asset_id == Asset.id)
-        .where(Finding.status == FindingStatus.open)
+        .where(Finding.status == FindingStatus.open,
+               Finding.verification != "potential")
         .group_by(Asset.id, Asset.ip_address, Finding.severity)
     ).all()
 
