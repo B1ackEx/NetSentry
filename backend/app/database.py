@@ -37,3 +37,15 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# SQLite ignores foreign keys unless each connection enables them
+import sqlite3
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+
+
+@event.listens_for(Engine, "connect")
+def enforce_foreign_keys(connection, record):
+    if isinstance(connection, sqlite3.Connection):
+        connection.execute("PRAGMA foreign_keys=ON")

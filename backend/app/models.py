@@ -56,6 +56,21 @@ class FindingStatus(str, Enum):
     resolved = "resolved"
 
 
+class AssetCategory(str, Enum):
+    server = "server"
+    workstation = "workstation"
+    network_device = "network_device"
+    iot = "iot"
+    other = "other"
+
+
+class Criticality(str, Enum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+    critical = "critical"
+
+
 def enum_values(enum_class):
     return [item.value for item in enum_class]
 
@@ -91,6 +106,18 @@ class Asset(Base):
         ),
         default=AssetStatus.unknown,
         nullable=False
+    )
+
+    category: Mapped[AssetCategory] = mapped_column(
+        SQLAlchemyEnum(AssetCategory, values_callable=enum_values,
+                       native_enum=False),
+        default=AssetCategory.other, server_default="other", nullable=False
+    )
+
+    criticality: Mapped[Criticality] = mapped_column(
+        SQLAlchemyEnum(Criticality, values_callable=enum_values,
+                       native_enum=False),
+        default=Criticality.medium, server_default="medium", nullable=False
     )
 
     notes: Mapped[str | None] = mapped_column(

@@ -10,7 +10,7 @@ vulnerability analysis and security reporting.
 
 ## Current Development
 
-Milestone 2 - Backend Foundation (complete)
+Milestone 3 - Advanced Backend (complete)
 
 ### Implemented
 
@@ -57,6 +57,10 @@ Install dependencies:
 
     pip install -r backend/requirements.txt
 
+Create or upgrade the database:
+
+    alembic upgrade head
+
 Start the backend:
 
     PYTHONPATH=backend uvicorn app.main:app --app-dir backend --reload
@@ -64,6 +68,12 @@ Start the backend:
 Open the API documentation:
 
     http://127.0.0.1:8000/docs
+
+## Authentication
+
+Set NETSENTRY_API_KEY (full access) and, optionally, NETSENTRY_VIEWER_KEY
+(read-only) in a .env file in the project root. Send the key in the
+X-API-Key header. Never commit the .env file.
 
 ## Running Tests
 

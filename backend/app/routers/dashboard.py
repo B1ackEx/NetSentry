@@ -55,3 +55,27 @@ def dashboard_summary(
         "open_findings": open_findings,
         "severity_breakdown": severity_counts
     }
+
+
+# Simple heuristic for ordering assets, not a CVSS or industry score
+WEIGHTS = {"critical": 10, "high": 7, "medium": 4, "low": 1, "info": 0}
+
+
+@router.get("/risk")
+def asset_risk(db: Session = Depends(get_db)):
+    rows = db.execute(
+        select(Asset.id, Asset.ip_address, Finding.severity, func.count())
+        .join(Finding, Finding.asset_id == Asset.id)
+        .where(Finding.status == FindingStatus.open)
+        .group_by(Asset.id, Asset.ip_address, Finding.severity)
+    ).all()
+
+    assets = {}
+    for asset_id, ip, severity, count in rows:
+        item = assets.setdefault(asset_id, {
+            "asset_id": asset_id, "ip_address": ip,
+            "open_findings": 0, "score": 0})
+        item["open_findings"] += count
+        item["score"] += WEIGHTS[severity.value] * count
+
+    return sorted(assets.values(), key=lambda a: a["score"], reverse=True)[:10]

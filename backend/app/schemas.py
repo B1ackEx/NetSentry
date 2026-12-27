@@ -5,7 +5,9 @@ import re
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .models import (
+    AssetCategory,
     AssetStatus,
+    Criticality,
     FindingStatus,
     ScanStatus,
     ScanType,
@@ -30,6 +32,8 @@ class AssetCreate(BaseModel):
     mac_address: str | None = Field(default=None, max_length=17)
     os_guess: str | None = Field(default=None, max_length=120)
     notes: str | None = None
+    category: AssetCategory = AssetCategory.other
+    criticality: Criticality = Criticality.medium
 
     @field_validator("ip_address")
     @classmethod
@@ -56,6 +60,8 @@ class AssetRead(BaseModel):
     mac_address: str | None
     os_guess: str | None
     status: AssetStatus
+    category: AssetCategory
+    criticality: Criticality
     notes: str | None
     created_at: datetime
     updated_at: datetime
@@ -124,3 +130,40 @@ class FindingRead(BaseModel):
     remediation: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class AssetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hostname: str | None = Field(default=None, max_length=255)
+    mac_address: str | None = Field(default=None, max_length=17)
+    os_guess: str | None = Field(default=None, max_length=120)
+    notes: str | None = None
+    status: AssetStatus | None = None
+    category: AssetCategory | None = None
+    criticality: Criticality | None = None
+
+    @field_validator("status", "category", "criticality")
+    @classmethod
+    def not_null(cls, value):
+        if value is None:
+            raise ValueError("This field cannot be null.")
+        return value
+
+
+class ScanStatusUpdate(BaseModel):
+    status: ScanStatus
+
+
+class FindingUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: FindingStatus | None = None
+    remediation: str | None = None
+
+    @field_validator("status")
+    @classmethod
+    def not_null(cls, value):
+        if value is None:
+            raise ValueError("Status cannot be null.")
+        return value

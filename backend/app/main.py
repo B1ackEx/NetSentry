@@ -1,17 +1,13 @@
 
-from contextlib import asynccontextmanager
+import json
+import logging
+import time
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 
 from .config import settings
-from .database import create_db_and_tables
+from .security import require_key
 from .routers import assets, dashboard, findings, scans
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    create_db_and_tables()
-    yield
 
 
 app = FastAPI(
@@ -19,9 +15,31 @@ app = FastAPI(
     version=settings.api_version,
     description=(
         "Network asset inventory and security assessment API."
-    ),
-    lifespan=lifespan
+    )
 )
+
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger("netsentry")
+protected = [Depends(require_key)]
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        return response
+    finally:
+        # Headers and query strings are left out so secrets are not logged
+        logger.info(json.dumps({
+            "method": request.method,
+            "path": request.url.path,
+            "status": status,
+            "ms": round((time.perf_counter() - start) * 1000, 1),
+        }))
 
 
 @app.get("/api/v1/health", tags=["System"])
@@ -33,7 +51,11 @@ def health_check():
     }
 
 
-app.include_router(assets.router, prefix="/api/v1")
-app.include_router(scans.router, prefix="/api/v1")
-app.include_router(findings.router, prefix="/api/v1")
-app.include_router(dashboard.router, prefix="/api/v1")
+app.include_router(assets.router, prefix="/api/v1",
+                   dependencies=protected)
+app.include_router(scans.router, prefix="/api/v1",
+                   dependencies=protected)
+app.include_router(findings.router, prefix="/api/v1",
+                   dependencies=protected)
+app.include_router(dashboard.router, prefix="/api/v1",
+                   dependencies=protected)

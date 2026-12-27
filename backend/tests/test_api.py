@@ -1,17 +1,22 @@
 import pytest
 
+from pydantic import SecretStr
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.database import get_db
 from app.main import app
 from app.models import Base
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setattr(settings, "api_key", SecretStr("test-admin"))
+    monkeypatch.setattr(settings, "viewer_key", SecretStr("test-viewer"))
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -36,7 +41,7 @@ def client():
 
     app.dependency_overrides[get_db] = override_get_db
 
-    with TestClient(app) as test_client:
+    with TestClient(app, headers={"X-API-Key": "test-admin"}) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
@@ -174,3 +179,69 @@ def test_duplicate_race_returns_409(client, monkeypatch):
     monkeypatch.setattr(Session, "scalar", lambda *args, **kwargs: None)
 
     assert client.post("/api/v1/assets", json=payload).status_code == 409
+
+
+def make_asset(client, ip):
+    return client.post("/api/v1/assets", json={"ip_address": ip}).json()["id"]
+
+
+def test_update_asset(client):
+    url = f"/api/v1/assets/{make_asset(client, '10.0.0.1')}"
+    result = client.patch(url, json={"category": "server"})
+    assert result.json()["category"] == "server"
+    assert client.patch(url, json={"status": None}).status_code == 422
+
+
+def test_delete_asset_rules(client):
+    empty = make_asset(client, "10.0.0.2")
+    used = make_asset(client, "10.0.0.3")
+    client.post("/api/v1/scans",
+                json={"asset_id": used, "scan_type": "discovery"})
+    assert client.delete(f"/api/v1/assets/{empty}").status_code == 204
+    assert client.get(f"/api/v1/assets/{empty}").status_code == 404
+    assert client.delete(f"/api/v1/assets/{used}").status_code == 409
+
+
+def test_scan_status_flow(client):
+    asset_id = make_asset(client, "10.0.0.4")
+    scan = client.post("/api/v1/scans", json={
+        "asset_id": asset_id, "scan_type": "discovery"}).json()
+    url = f"/api/v1/scans/{scan['id']}/status"
+    assert client.patch(url, json={"status": "completed"}).status_code == 409
+    assert client.patch(url, json={"status": "running"}).status_code == 200
+    done = client.patch(url, json={"status": "completed"})
+    assert done.json()["completed_at"]
+
+
+def test_finding_search_update_and_risk(client):
+    asset_id = make_asset(client, "10.0.0.5")
+    finding = client.post("/api/v1/findings", json={
+        "asset_id": asset_id, "title": "Weak SMB setting",
+        "description": "Test record", "severity": "high"}).json()
+    found = client.get("/api/v1/findings?q=smb&sort=severity")
+    assert found.headers["X-Total-Count"] == "1"
+    assert client.get("/api/v1/dashboard/risk").json()[0]["score"] == 7
+    client.patch(f"/api/v1/findings/{finding['id']}",
+                 json={"status": "resolved"})
+    assert client.get("/api/v1/dashboard/risk").json() == []
+
+
+def test_missing_or_wrong_key(client):
+    for key in ("", "wrong"):
+        response = client.get("/api/v1/assets", headers={"X-API-Key": key})
+        assert response.status_code == 401
+    public = client.get("/api/v1/health", headers={"X-API-Key": ""})
+    assert public.status_code == 200
+
+
+def test_viewer_is_read_only(client):
+    headers = {"X-API-Key": "test-viewer"}
+    assert client.get("/api/v1/assets", headers=headers).status_code == 200
+    response = client.post("/api/v1/assets", headers=headers,
+                           json={"ip_address": "10.0.0.9"})
+    assert response.status_code == 403
+
+
+def test_unconfigured_server_rejects_requests(client, monkeypatch):
+    monkeypatch.setattr(settings, "api_key", None)
+    assert client.get("/api/v1/assets").status_code == 503
