@@ -1,125 +1,119 @@
-
 # NetSentry
 
-Network Security Assessment & Vulnerability Intelligence Platform.
+**Network Security Assessment & Vulnerability Intelligence Platform**
 
-NetSentry is a Python and C++ based project for organizing
-network security assessments. It is being developed as a
-modular platform for asset discovery, service enumeration,
-vulnerability analysis and security reporting.
+NetSentry discovers hosts on a private network, scans their ports, matches
+detected service versions against NVD, ranks the results and produces PDF
+reports from a web dashboard.
 
-## Current Development
+## Features
 
-Milestone 3 - Advanced Backend (complete)
+- Asset inventory with importance levels and host discovery
+- C++ multithreaded TCP connect scanner with rate limits
+- Nmap service version detection and NVD CVE lookup
+- Findings marked *potential* until verified, with a confirmation note
+- Explainable priority scores and scan-to-scan comparison
+- Optional AI explanations, with template fallback
+- Dashboard with charts and a subnet map, and PDF reports
 
-### Implemented
+## Architecture
 
-- FastAPI application
-- SQLite database integration
-- SQLAlchemy data models
-- Network asset registration
-- Scan record management
-- Security finding management
-- CVE identifier validation
-- CVSS score validation
-- Dashboard summary endpoint
-- Automated API tests
+~~~mermaid
+flowchart LR
+  UI[Web dashboard] -->|API key| API[FastAPI]
+  API --> DB[(SQLite)]
+  API --> ENG[C++ scanner]
+  API --> NMAP[Nmap]
+  ENG --> NET[Private network]
+  NMAP --> NET
+  API -->|CPE only| NVD[NVD API]
+  API -.->|optional, redacted| AI[AI API]
+  API --> PDF[PDF report]
+~~~
 
-### Technology
+## Requirements
 
-- Python
-- FastAPI
-- SQLAlchemy
-- SQLite
-- Pydantic
-- Pytest
-- C++ (planned)
+Developed on Kali Linux with Python 3.14. You need g++, CMake and Nmap:
 
-## Project Structure
+    sudo apt install -y g++ cmake nmap python3-venv
 
-- backend/ - API and database
-- cpp-engine/ - C++ network engine
-- frontend/ - Web interface
-- database/ - Local database
-- docs/ - Technical documentation
-- screenshots/ - Application screenshots
+## Installation
 
-## Running Locally
-
-Clone the repository and enter its directory.
-
-Create and activate a virtual environment:
-
+    git clone https://github.com/B1ackEx/NetSentry.git
+    cd NetSentry
     python3 -m venv .venv
     source .venv/bin/activate
-
-Install dependencies:
-
     pip install -r backend/requirements.txt
-
-Create or upgrade the database:
-
-    alembic upgrade head
-
-Start the backend:
-
-    PYTHONPATH=backend uvicorn app.main:app --app-dir backend --reload
-
-Open the API documentation:
-
-    http://127.0.0.1:8000/docs
-
-## Authentication
-
-Set NETSENTRY_API_KEY (full access) and, optionally, NETSENTRY_VIEWER_KEY
-(read-only) in a .env file in the project root. Send the key in the
-X-API-Key header. Never commit the .env file.
-
-## Scan Engine
-
-Build it before running scans or tests:
-
     cmake -S cpp-engine -B cpp-engine/build
     cmake --build cpp-engine/build
+    alembic upgrade head
 
-It performs TCP connect scans of private IPv4 addresses, at most a /24.
+## Configuration
 
-## Running Tests
+Create a `.env` file in the project root. Never commit it.
+
+| Setting | Purpose |
+|---|---|
+| NETSENTRY_API_KEY | Required. Full access |
+| NETSENTRY_VIEWER_KEY | Optional. Read-only |
+| NETSENTRY_NVD_API_KEY | Optional. Higher NVD rate limit |
+| NETSENTRY_AI_API_KEY | Optional. AI text (Groq by default) |
+
+Generate a key:
+
+    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+
+## Run
+
+    uvicorn app.main:app --app-dir backend
+
+Open http://127.0.0.1:8000 and sign in. API docs are at /docs and in
+[docs/API.md](docs/API.md).
+
+## Demo workflow
+
+1. Add an asset you own, or discover a /24.
+2. Detect services.
+3. Look up CVEs from the Scans page.
+4. Review a finding and verify it.
+5. Download the PDF report.
+
+## Why findings say "potential"
+
+A version match is not proof. In testing against OpenSSH on Kali:
+
+| Match | Reality, from its description |
+|---|---|
+| CVE-2026-60002 | Affects the SSH client, not the server |
+| CVE-2008-3844 | Concerns tampered Red Hat packages from 2008 |
+| CVE-2026-123158 | Needs musl libc without PAM; Kali uses glibc |
+
+## Testing
+
+Build the scan engine first.
 
     PYTHONPATH=backend python -m pytest backend/tests -q
 
-## Security Scope
+External services are replaced with fakes in tests.
 
-NetSentry is intended for authorized security assessments
-and isolated lab environments.
+## Security
 
-The initial asset registration API accepts private IP
-addresses only. Actual scanning functionality will be
-implemented in later development milestones.
+See [SECURITY.md](SECURITY.md). Scan only systems you own or have written
+permission to assess.
 
-## Development Status
+## Known limitations
 
-This project is under active development. Features are
-added and tested incrementally.
+- Private IPv4 scanning only, at most a /24, TCP only
+- No user accounts or TLS; run it on localhost
+- NVD gaps and backported fixes cause misses and false positives
+- Priority score is a project heuristic
+- Scans run while the request waits
 
-## Vulnerability Intelligence
+## Future improvements
 
-Run a scan, then POST /api/v1/scans/{id}/analyze. Nmap detects versions and
-the NVD API supplies CVEs. Matches are "potential" until verified: backported
-fixes cause false positives and incomplete NVD data causes misses.
-Set NETSENTRY_NVD_API_KEY in .env for a higher rate limit (optional).
+Background scan jobs, scheduled scans, user accounts, IPv6 and CI.
+
+---
 
 This product uses data from the NVD API but is not endorsed or certified by
 the NVD.
-
-## Risk Analysis and AI Assistant
-
-Priority scores are a transparent project heuristic, not an industry standard.
-AI text is optional: set NETSENTRY_AI_API_KEY (Groq by default). IP addresses
-and registered hostnames are redacted before a request is sent. Without AI,
-template summaries are returned.
-
-## Reports
-
-Download a PDF from the Reports page, or GET /api/v1/reports/pdf. It is built
-from stored records; an AI summary is optional and labelled.
