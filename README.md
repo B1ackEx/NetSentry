@@ -31,6 +31,16 @@ flowchart LR
   API --> PDF[PDF report]
 ~~~
 
+## Screenshots
+
+![findings](<screenshots/findings.png>)
+
+![login](<screenshots/login.png>)
+
+![overview](<screenshots/overview.png>)
+
+![report](<screenshots/report.png>)
+
 ## Requirements
 
 Developed on Kali Linux with Python 3.14. You need g++, CMake and Nmap:
