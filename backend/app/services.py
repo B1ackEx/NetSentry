@@ -87,3 +87,4 @@ def create_finding(db: Session, data: FindingCreate):
     db.refresh(finding)
 
     return finding
+# Part of the NetSentry backend
